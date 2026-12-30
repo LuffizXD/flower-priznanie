@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0008" />
+  <title>Я тебя люблю</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; background: #0a0008; }
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      color: #ff2d95;
+      position: relative;
+      user-select: none;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.7s ease;
+      z-index: 1;
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 5;
+    }
+
+    /* ===== SCREEN 1 & 3: FLOWER ===== */
+    .bg-glow {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 48%, rgba(255, 20, 120, 0.2) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 40% at 50% 70%, rgba(180, 0, 80, 0.1) 0%, transparent 60%);
+      pointer-events: none;
+      animation: bgPulse 6s ease-in-out infinite;
+    }
+    @keyframes bgPulse {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+
+    .flower-stage {
+      position: relative;
+      width: min(360px, 94vw);
+      height: min(360px, 94vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    .petal {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      font-size: clamp(8px, 2.4vw, 11px);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      color: #ff4da6;
+      text-shadow: 0 0 5px #ff2d95, 0 0 12px #ff1493, 0 0 20px rgba(255, 20, 147, 0.55);
+      transform-origin: 0 0;
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(22px, 7vw, 30px);
+      z-index: 10;
+      filter: drop-shadow(0 0 10px rgba(255, 30, 60, 0.9)) drop-shadow(0 0 22px rgba(255, 0, 50, 0.6));
+      animation: heartBeat 1.8s ease-in-out infinite;
+      opacity: 0;
+    }
+    @keyframes heartBeat {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.12); }
+    }
+
+    /* ===== BUTTON ===== */
+    .btn {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 36px;
+      border: 1px solid rgba(255, 105, 180, 0.55);
+      border-radius: 28px;
+      background: rgba(255, 20, 147, 0.18);
+      color: #ffb6c1;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      transition: background 0.2s, transform 0.15s, opacity 0.5s;
+      z-index: 30;
+    }
+    .btn.visible { opacity: 1; }
+    .btn:active {
+      transform: translateX(-50%) scale(0.96);
+      background: rgba(255, 20, 147, 0.35);
+    }
+
+    /* ===== SCREEN 2: GALLERY ===== */
+    #screen2 {
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      justify-content: flex-start;
+      padding: 30px 0 100px;
+    }
+
+    .gallery-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .photo-card {
+      width: min(78vw, 340px);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(255, 20, 147, 0.25), 0 0 0 1px rgba(255, 105, 180, 0.2);
+      opacity: 0;
+      transform: translateY(40px) scale(0.96);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .photo-card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .photo-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      vertical-align: middle;
+    }
+
+    /* Particles canvas for snow / hearts / text */
+    #particles-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .voice-note {
+      margin-top: 20px;
+      padding: 10px 20px;
+      background: rgba(255, 20, 147, 0.15);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 105, 180, 0.4);
+      color: #ffb6c1;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: opacity 0.6s;
+    }
+    .voice-note.show { opacity: 1; }
+
+    .video-wrap {
+      width: min(92vw, 420px);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(255, 20, 147, 0.3), 0 0 0 1px rgba(255, 105, 180, 0.25);
+      z-index: 2;
+      background: #000;
+    }
+    .video-wrap video {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-height: 70vh;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <!-- Particles overlay (snow + hearts + text) -->
+  <canvas id="particles-canvas"></canvas>
+
+  <!-- ========== SCREEN 1: Flower ========== -->
+  <div class="screen active" id="screen1">
+    <div class="bg-glow"></div>
+    <div class="flower-stage" id="stage1">
+      <div class="core" id="core1">❤️</div>
+    </div>
+    <button class="btn" id="btn1">Далее</button>
+  </div>
+
+  <!-- ========== SCREEN 2: Photos ========== -->
+  <div class="screen" id="screen2">
+    <div class="bg-glow"></div>
+    <div class="gallery-wrap" id="gallery"></div>
+    <button class="btn" id="btn2" style="position:fixed;">Далее</button>
+  </div>
+
+  <!-- ========== SCREEN 3: Video ========== -->
+  <div class="screen" id="screen3">
+    <div class="bg-glow"></div>
+    <div class="video-wrap">
+      <video id="mainVideo" src="media/video.mp4" playsinline controls preload="metadata"></video>
+    </div>
+    <button class="btn" id="btn3">Далее</button>
+  </div>
+
+  <!-- ========== SCREEN 4: Flower + Voice ========== -->
+  <div class="screen" id="screen4">
+    <div class="bg-glow"></div>
+    <div class="flower-stage" id="stage3">
+      <div class="core" id="core3">❤️</div>
+    </div>
+    <div class="voice-note" id="voiceNote">▶ Голосовое сообщение</div>
+    <button class="btn" id="btn4">Закрыть</button>
+  </div>
+
+  <audio id="song" src="media/love_song.mp3" loop preload="auto"></audio>
+  <audio id="voice" src="media/voice.mp3" preload="auto"></audio>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      try {
+        tg.setHeaderColor('#0a0008');
+        tg.setBackgroundColor('#0a0008');
+        tg.disableVerticalSwipes();
+      } catch(e) {}
+    }
+
+    // ========== PHOTOS / VIDEOS ==========
+    // Просто клади файлы в media/ с именами:
+    // photo01.jpg, photo02.jpg ... photo99.jpg
+    // video01.mp4, video02.mp4 ... (опционально)
+    const MAX_MEDIA = 99;
+    const gallery = document.getElementById('gallery');
+
+    function addMediaCard(src, isVideo) {
+      const card = document.createElement('div');
+      card.className = 'photo-card';
+      if (isVideo) {
+        const v = document.createElement('video');
+        v.src = src;
+        v.controls = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        v.style.width = '100%';
+        v.style.display = 'block';
+        v.style.borderRadius = '16px';
+        card.appendChild(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = src;
+        img.loading = 'lazy';
+        img.alt = '';
+        img.onerror = () => card.remove(); // если файла нет — убираем карточку
+        card.appendChild(img);
+      }
+      gallery.appendChild(card);
+    }
+
+    for (let i = 1; i <= MAX_MEDIA; i++) {
+      const num = String(i).padStart(2, '0');
+      addMediaCard(`media/photo${num}.jpg`, false);
+      // видео (если есть)
+      // addMediaCard(`media/video${num}.mp4`, true); // раскомментируй если будешь добавлять видео
+    }
+
+    // Intersection Observer for photo appear animation
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) e.target.classList.add('visible');
+      });
+    }, { threshold: 0.15 });
+
+    // ========== PARTICLES (snow + hearts + text) ==========
+    const pCanvas = document.getElementById('particles-canvas');
+    const pCtx = pCanvas.getContext('2d');
+    let pW, pH;
+    function resizeParticles() {
+      pW = pCanvas.width = window.innerWidth * devicePixelRatio;
+      pH = pCanvas.height = window.innerHeight * devicePixelRatio;
+      pCanvas.style.width = window.innerWidth + 'px';
+      pCanvas.style.height = window.innerHeight + 'px';
+    }
+    window.addEventListener('resize', resizeParticles);
+    resizeParticles();
+
+    const particles = [];
+    const PHRASE = 'я тебя люблю';
+    const HEARTS = ['💖','💗','💕','❤️','🩷'];
+
+    function spawnParticle(type) {
+      const isText = type === 'text' || (type === 'mix' && Math.random() > 0.45);
+      particles.push({
+        x: Math.random() * pW,
+        y: -20 - Math.random() * 60,
+        vy: (0.4 + Math.random() * 1.1) * devicePixelRatio,
+        vx: (Math.random() - 0.5) * 0.4 * devicePixelRatio,
+        size: isText ? (10 + Math.random() * 5) * devicePixelRatio : (12 + Math.random() * 10) * devicePixelRatio,
+        text: isText ? PHRASE : HEARTS[Math.floor(Math.random() * HEARTS.length)],
+        isText,
+        alpha: 0.5 + Math.random() * 0.5,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.02
+      });
+    }
+
+    // snow particles
+    const snow = [];
+    for (let i = 0; i < 60; i++) {
+      snow.push({
+        x: Math.random() * pW,
+        y: Math.random() * pH,
+        r: (1 + Math.random() * 2.5) * devicePixelRatio,
+        vy: (0.3 + Math.random() * 0.8) * devicePixelRatio,
+        vx: (Math.random() - 0.5) * 0.3 * devicePixelRatio,
+        alpha: 0.3 + Math.random() * 0.5
+      });
+    }
+
+    let particlesEnabled = false;
+
+    function drawParticles() {
+      pCtx.clearRect(0, 0, pW, pH);
+
+      // snow always when enabled
+      if (particlesEnabled) {
+        snow.forEach(s => {
+          s.y += s.vy;
+          s.x += s.vx;
+          if (s.y > pH + 10) { s.y = -10; s.x = Math.random() * pW; }
+          if (s.x < -10) s.x = pW + 10;
+          if (s.x > pW + 10) s.x = -10;
+          pCtx.beginPath();
+          pCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          pCtx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+          pCtx.fill();
+        });
+
+        // hearts + text
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += p.rotSpeed;
+          if (p.y > pH + 40) {
+            particles.splice(i, 1);
+            continue;
+          }
+          pCtx.save();
+          pCtx.translate(p.x, p.y);
+          pCtx.rotate(p.rot);
+          pCtx.globalAlpha = p.alpha;
+          pCtx.font = `bold ${p.size}px "Courier New", monospace`;
+          pCtx.textAlign = 'center';
+          pCtx.textBaseline = 'middle';
+          if (p.isText) {
+            pCtx.shadowColor = '#ff1493';
+            pCtx.shadowBlur = 8 * devicePixelRatio;
+            pCtx.fillStyle = '#ff6eb4';
+          } else {
+            pCtx.shadowBlur = 0;
+          }
+          pCtx.fillText(p.text, 0, 0);
+          pCtx.restore();
+        }
+
+        // spawn new
+        if (Math.random() < 0.08) spawnParticle('mix');
+      }
+
+      requestAnimationFrame(drawParticles);
+    }
+    requestAnimationFrame(drawParticles);
+
+    // ========== FLOWER LOGIC ==========
+    function createFlower(stageId, coreId) {
+      const stage = document.getElementById(stageId);
+      const core = document.getElementById(coreId);
+      const LAYERS = 7;
+      const BASE_PETALS = 14;
+      const petals = [];
+
+      for (let layer = 0; layer < LAYERS; layer++) {
+        const count = BASE_PETALS + layer * 2;
+        for (let i = 0; i < count; i++) {
+          const el = document.createElement('div');
+          el.className = 'petal';
+          el.textContent = 'я тебя люблю';
+          stage.appendChild(el);
+          petals.push({
+            el, layer, index: i, count,
+            baseAngle: (i / count) * Math.PI * 2,
+            spinSpeed: (0.18 + (LAYERS - 1 - layer) * 0.07)
+          });
+        }
+      }
+
+      const BLOOM_DURATION = 3200;
+      let startTime = null;
+      let mode = 'bloom';
+      let bloomFinishedAt = 0;
+      let running = false;
+
+      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+      function animate(now) {
+        if (!running) return;
+        if (!startTime) startTime = now;
+        const elapsed = now - startTime;
+
+        if (mode === 'bloom') {
+          const t = Math.min(1, elapsed / BLOOM_DURATION);
+          petals.forEach(p => {
+            const layerDelay = p.layer * 0.07;
+            const localT = Math.max(0, Math.min(1, (t - layerDelay) / 0.65));
+            const progress = easeOutCubic(localT);
+            const distance = 22 + p.layer * 22 + progress * (32 + p.layer * 11);
+            const scale = 0.5 + progress * 0.55;
+            const opacity = Math.min(1, progress * 1.5) * (1 - p.layer * 0.06);
+            const angle = p.baseAngle + p.layer * 0.1;
+            const x = Math.cos(angle) * distance;
+            const y = Math.sin(angle) * distance;
+            const rot = (angle * 180 / Math.PI) + 90;
+            p.el.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${scale})`;
+            p.el.style.opacity = opacity;
+            p.el.style.color = `hsl(${320 + p.layer * 5}, 95%, ${62 - p.layer * 3}%)`;
+          });
+          if (t > 0.55) core.style.opacity = Math.min(1, (t - 0.55) / 0.45 * 1.4);
+          if (t >= 1) {
+            mode = 'spin';
+            bloomFinishedAt = now;
+          }
+        } else {
+          const spinTime = (now - bloomFinishedAt) / 1000;
+          petals.forEach(p => {
+            const distance = 22 + p.layer * 22 + (32 + p.layer * 11);
+            const angle = p.baseAngle + p.layer * 0.1 + spinTime * p.spinSpeed;
+            const x = Math.cos(angle) * distance;
+            const y = Math.sin(angle) * distance;
+            const rot = (angle * 180 / Math.PI) + 90;
+            p.el.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg) scale(1.05)`;
+            p.el.style.opacity = 1 - p.layer * 0.06;
+            p.el.style.color = `hsl(${320 + p.layer * 5}, 95%, ${62 - p.layer * 3}%)`;
+          });
+          core.style.opacity = 1;
+        }
+        requestAnimationFrame(animate);
+      }
+
+      return {
+        start() {
+          running = true;
+          startTime = null;
+          mode = 'bloom';
+          requestAnimationFrame(animate);
+        },
+        stop() { running = false; }
+      };
+    }
+
+    const flower1 = createFlower('stage1', 'core1');
+    const flower3 = createFlower('stage3', 'core3');
+
+    // ========== NAVIGATION ==========
+    const song = document.getElementById('song');
+    const voice = document.getElementById('voice');
+
+    // Start first flower
+    flower1.start();
+    song.volume = 0.55;  // нормальная громкость
+
+    // Музыка часто блокируется без действия пользователя.
+    // Включаем при первом касании/клике по экрану.
+    let musicStarted = false;
+    function tryStartMusic() {
+      if (musicStarted) return;
+      musicStarted = true;
+      song.play().catch(() => {});
+    }
+    document.body.addEventListener('touchstart', tryStartMusic, { once: true });
+    document.body.addEventListener('click', tryStartMusic, { once: true });
+
+    // На всякий случай пробуем сразу (иногда Telegram разрешает)
+    song.play().catch(() => {});
+
+    setTimeout(() => document.getElementById('btn1').classList.add('visible'), 3800);
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    document.getElementById('btn1').addEventListener('click', () => {
+      flower1.stop();
+      showScreen('screen2');
+      particlesEnabled = true;
+      // observe photos
+      document.querySelectorAll('.photo-card').forEach(c => observer.observe(c));
+      setTimeout(() => document.getElementById('btn2').classList.add('visible'), 1200);
+    });
+
+    const mainVideo = document.getElementById('mainVideo');
+
+    // Плавное затухание музыки
+    function fadeOutSong(durationMs = 1400) {
+      return new Promise((resolve) => {
+        if (!song || song.paused) { resolve(); return; }
+        const startVol = song.volume;
+        const steps = 20;
+        const stepTime = durationMs / steps;
+        let i = 0;
+        const timer = setInterval(() => {
+          i++;
+          song.volume = Math.max(0, startVol * (1 - i / steps));
+          if (i >= steps) {
+            clearInterval(timer);
+            song.pause();
+            song.currentTime = 0;
+            song.volume = startVol; // вернём значение на будущее
+            resolve();
+          }
+        }, stepTime);
+      });
+    }
+
+    document.getElementById('btn2').addEventListener('click', async () => {
+      particlesEnabled = false;
+      // плавно глушим песню, потом открываем видео
+      await fadeOutSong(1400);
+      showScreen('screen3');
+      mainVideo.currentTime = 0;
+      mainVideo.play().catch(() => {});
+      setTimeout(() => document.getElementById('btn3').classList.add('visible'), 1500);
+    });
+
+    document.getElementById('btn3').addEventListener('click', () => {
+      mainVideo.pause();
+      song.pause();
+      showScreen('screen4');
+      flower3.start();
+      setTimeout(() => {
+        voice.play().catch(() => {});
+        document.getElementById('voiceNote').classList.add('show');
+      }, 2800);
+      setTimeout(() => document.getElementById('btn4').classList.add('visible'), 4000);
+    });
+
+    document.getElementById('btn4').addEventListener('click', () => {
+      if (tg) tg.close();
+      else window.close();
+    });
+  </script>
+</body>
+</html>
